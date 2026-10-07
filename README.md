@@ -1,6 +1,6 @@
 # SloLFO
 
-SloLFO is an 8 HP slow Eurorack LFO module and a VCV Rack 2 plugin. The VCV plugin is availalbe prior to the eurorack module and is being used as an exploring ground for the user interface. Three phase-aligned outputs provide sine, triangle, and square CV. The module uses one push encoder and an 8×8 color matrix modeled on the Waveshare RP2350-Matrix hardware fork.
+SloLFO is an 8 HP slow Eurorack LFO module and a VCV Rack 2 plugin. The VCV plugin is available prior to the eurorack module and is being used as an exploring ground for the user interface. Three phase-aligned outputs provide sine, triangle, and square CV. The module uses one push encoder and an 8×8 color matrix modeled on the Waveshare RP2350-Matrix hardware fork.
 
 **Author for the VCV plugin: Bearamin.** Inspired by Patience, with thanks to the wonders of slow time.
 

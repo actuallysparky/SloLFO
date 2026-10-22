@@ -1,4 +1,10 @@
+<!-- {"canonical_sha256": "a07d76ac4e61f8ec2365d7a7cecb90a4ae7ae1fe322feb4b2696bc3a4a0e4a93", "canonical_source": "engineering:SloLFO/publication/README", "editing": "Edit the canonical Obsidian source; regenerate this copy.", "generated": true, "vault_commit": null} -->
+
 # SloLFO
+
+The maintained Rack plugin is now the [Bearamin VCV collection](https://github.com/actuallysparky/Bearamin-VCV), containing **SloFO** and **Bearamin Lite, powered by Bearamin Virtual**. Hardware and firmware continue in this repository. The collection's SloFO starts immediately without reserve-capacitor charging.
+
+The nested `vcv/` source and existing v2.0.6 release are retained for legacy patches and the original Library submission. For current builds and patch conversion, follow the collection README.
 
 SloLFO is an 8 HP slow Eurorack LFO module and a VCV Rack 2 plugin. The VCV plugin is available prior to the eurorack module and is being used as an exploring ground for the user interface. Three phase-aligned outputs provide sine, triangle, and square CV. The module uses one push encoder and an 8×8 color matrix modeled on the Waveshare RP2350-Matrix hardware fork.
 

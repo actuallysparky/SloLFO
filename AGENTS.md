@@ -9,7 +9,3 @@ SloFO is an RP2350-Matrix Eurorack instrument with a Rack companion. Read README
 - Firmware/build tests do not establish LED orientation, divider/rail accuracy, PWM-to-jack voltage, persistence, power-cut recovery or first-article fit.
 - Never identify a flash target by port or mounted-volume name alone; verify hardware identity and require authorization before device operations.
 - BOM purchasing annotations and maintained documentation have their own authority. Reconcile approved exports rather than treating an old review BOM as a current order.
-
-## Agent-assisted collaboration
-
-These instructions make AI-assisted development and review visible. Preserve accurate human, agent and upstream attribution; do not imply sole authorship or manufacture contributor identities. Keep secrets, personal details, device identities and private operational records out of the published source.

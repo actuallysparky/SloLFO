@@ -5,6 +5,7 @@ import os
 import platform
 import shlex
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / 'firmware/main.cpp').read_text()
@@ -28,7 +29,7 @@ assert 'constexpr uint64_t STEP_US[4] = {60ULL * SECOND_US, 3600ULL * SECOND_US,
 for removed in ('reserve_ready', 'power_failed', 'adc_read(', 'adc_init(', 'flash_range_',
                 'flash_safe_execute(', 'watchdog_reboot(', 'charge_spiral(', 'HOUR_US'):
     assert removed not in SOURCE, removed
-assert 'hardware_spi' in CMAKE and 'hardware_adc' not in CMAKE and 'pico_flash' not in CMAKE
+assert 'hardware_spi' in CMAKE and 'hardware_adc' not in CMAKE
 assert 'check_image.py' in CMAKE
 assert 'next_sample = now + 2000;' in SOURCE and 'next_wave = now + 10000;' in SOURCE
 assert SOURCE.count('journal.append(') == 1
@@ -70,3 +71,24 @@ glacial_test = build / "test_glacial"
 subprocess.run(compiler + ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-g",
     str(ROOT / "firmware/test_glacial.cpp"), "-o", str(glacial_test)], check=True, env=env)
 subprocess.run([str(glacial_test)], check=True, env=env)
+
+# USB firmware staging is authorized; performance persistence stays in FRAM.
+assert 'midi_update.paused()' in SOURCE
+assert 'PICO_ENABLE_USB_RESET_VIA_VENDOR_INTERFACE=1' in CMAKE
+for name in ('test_update_layout','test_update_session'):
+    exe=build/name
+    subprocess.run(compiler + ['-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-g',str(ROOT/'firmware'/(name+'.cpp')),'-o',str(exe)],check=True,env=env)
+    subprocess.run([str(exe)],check=True,env=env)
+
+# Exercise the actual SysEx runtime/parser with bounded hardware test doubles.
+exe=build/'test_update_runtime'
+subprocess.run(compiler + ['-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-g', '-I'+str(ROOT/'firmware/tests/runtime_stubs'), '-I'+str(ROOT/'third_party/ArduinoJson/src'),str(ROOT/'firmware/test_update_runtime.cpp'),'-o',str(exe)],check=True,env=env)
+subprocess.run([str(exe)],check=True,env=env)
+
+# Keep existing registered application recognition and picotool recovery viable.
+usb=(ROOT/'firmware/usb_descriptors.c').read_text()
+assert '.idVendor = 0x2e8a, .idProduct = 0x0009,' in usb
+assert 'TUD_RPI_RESET_DESCRIPTOR(ITF_RESET, 6)' in usb
+assert 'ITF_MIDI_STREAM, ITF_RESET, ITF_TOTAL' in usb
+
+subprocess.run([sys.executable, str(ROOT/'firmware/test_update_package.py')], check=True)

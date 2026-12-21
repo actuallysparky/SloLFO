@@ -12,3 +12,7 @@ firmware/*.uf2
 *.kicad_prl
 *.lck
 *-backups/
+
+# Python host-test caches
+__pycache__/
+*.pyc

@@ -19,6 +19,9 @@
 #include "pico/rand.h"
 #include "spi_transport.hpp"
 #include "storage_indicator.hpp"
+#include "midi_update.hpp"
+#include "hardware/structs/watchdog.h"
+
 
 // Current carrier: no reserve/sense circuit; external SPI FRAM persistence only.
 namespace {
@@ -62,6 +65,7 @@ uint64_t view_deadline_us = 0;
 bool mode_hold_preview = false;
 uint64_t next_wave = 0, next_sample = 0;
 void service_controls();
+slofo_midi::Runtime midi_update;
 
 struct ImuBus {
     bool read(uint8_t address, uint8_t reg, uint8_t *data, size_t count) {
@@ -316,11 +320,22 @@ void service_controls() {
 } // namespace
 
 int main() {
+    watchdog_hw->scratch[1]=1;
+    // rom_chain_image masks interrupts before launching us; CRT startup does not
+    // restore PRIMASK. Enable interrupts before USB and timed waits need IRQs.
+    restore_interrupts(0);
+    tusb_init();
+    watchdog_hw->scratch[1]=2;
     stdio_init_all();
+    watchdog_hw->scratch[1]=3;
+    midi_update.init();
+    watchdog_hw->scratch[1]=4;
     for (uint pin: {ENC_A,ENC_B,ENC_PUSH}) {gpio_init(pin); gpio_set_dir(pin,false); gpio_pull_up(pin);}
     glacial_boot.start(time_us_64(),!gpio_get(ENC_PUSH));
     spi_hardware.init();
+    watchdog_hw->scratch[1]=5;
     sleep_ms(2); // >0.6ms FRAM power-up recovery at3.3V; actual rail ramp remains a bench gate
+    watchdog_hw->scratch[1]=6;
     slolfo::State state;
     spi_bus.budget(150000); // bounded full8KiB boot scan; normal outputs not enabled yet
     if (!fram.probe()) storage_error = true;
@@ -330,6 +345,7 @@ int main() {
     }
     period_us = state.period_us; base_phase = state.phase_q32;
     bipolar = state.bipolar; selected_unit = state.selected_unit;
+    watchdog_hw->scratch[1]=7;
     init_leds(); init_pwm(); // phase starts only after normal initialization, seeded from saved state
     i2c_init(i2c1, 400000);
     for (uint pin : {IMU_SDA, IMU_SCL}) {
@@ -341,7 +357,15 @@ int main() {
     idle_bear.activity(time_us_64());
     slolfo::Cadence checkpoints(anchor_us);
     uint64_t next_display = 0, next_imu = 0;
+    watchdog_hw->scratch[1]=8;
+    watchdog_disable();watchdog_hw->scratch[0]=0;
     while (true) {
+        midi_update.service([] {
+            // Stop CV during firmware transfer. FRAM remains untouched.
+            const uint16_t neutral=bipolar?2048:0;
+            for(uint pin:{PWM_SINE,PWM_TRI,PWM_SQUARE})pwm_set_gpio_level(pin,neutral);
+        });
+        if(midi_update.paused()){tight_loop_contents();continue;}
         service_controls();
         uint64_t now = time_us_64();
         // Sole save trigger. UI service during SPI may change globals but cannot

@@ -19,6 +19,7 @@
 #include "pico/rand.h"
 #include "spi_transport.hpp"
 #include "storage_indicator.hpp"
+#include "fram_self_test_display.hpp"
 #include "midi_update.hpp"
 #include "hardware/structs/watchdog.h"
 
@@ -57,6 +58,7 @@ uint32_t base_phase = 0;
 uint64_t anchor_us = 0, display_boot_us = 0;
 bool bipolar = slolfo::FACTORY_BIPOLAR;
 bool storage_error = false;
+bool fram_first_pass = false;
 bool led_error = false;
 slolfo::BootResult boot_result = slolfo::BootResult::Empty;
 uint8_t selected_unit = 0;
@@ -278,6 +280,7 @@ void render(uint64_t now) {
         const int marker=std::min(count-1,static_cast<int>(static_cast<double>(phase_at(now))/4294967296.0*count));
         frame[path[marker]]={28,28,28};
     }
+    slolfo::fram_self_test_check(frame,fram_first_pass,storage_error,now-display_boot_us);
     frame[63]=slolfo::storage_indicator(frame[63],storage_error,boot_result,now-display_boot_us);
     pixels(frame);
 }
@@ -342,6 +345,11 @@ int main() {
     else {
         boot_result = journal.scan(state);
         storage_error = boot_result == slolfo::BootResult::IoError;
+        if (!storage_error) {
+            const auto test = journal.test_firmware(state,slofo_update::kVersion);
+            storage_error = test == slolfo::FramSelfTest::Failed;
+            fram_first_pass = test == slolfo::FramSelfTest::Passed;
+        }
     }
     period_us = state.period_us; base_phase = state.phase_q32;
     bipolar = state.bipolar; selected_unit = state.selected_unit;

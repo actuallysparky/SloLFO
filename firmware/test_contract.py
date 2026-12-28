@@ -6,6 +6,8 @@ import platform
 import shlex
 import subprocess
 import sys
+import tempfile
+import hashlib
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / 'firmware/main.cpp').read_text()
@@ -37,7 +39,18 @@ assert 'if (checkpoints.due(now) && !storage_error)' in SOURCE
 assert 'pwm_set_mask_enabled(' in SOURCE and 'pwm_set_counter(sine_slice, 0)' in SOURCE
 assert 'spi_write_blocking' not in SOURCE and 'pio_sm_put_blocking' not in SOURCE
 
-build = ROOT / '_local/host-tests'
+# Workspace builds must use verified external storage; standalone checkouts may
+# supply their own build location or use a disposable host-test directory.
+resolver = next((p / 'shell/storage/build_storage_migrate.py' for p in ROOT.parents
+                 if (p / 'shell/storage/build_storage_migrate.py').is_file()), None)
+if os.environ.get('SLOFO_HOST_TEST_BUILD'):
+    build = Path(os.environ['SLOFO_HOST_TEST_BUILD'])
+elif resolver:
+    build = Path(subprocess.check_output(['/usr/bin/python3', str(resolver), 'path',
+        '--destination', 'slofo/firmware/host-tests/' + hashlib.sha256(str(ROOT).encode()).hexdigest()[:12], '--create'], text=True).strip())
+else:
+    temporary_build = tempfile.TemporaryDirectory(prefix='slofo-host-tests-')
+    build = Path(temporary_build.name)
 build.mkdir(parents=True, exist_ok=True)
 env = os.environ.copy()
 # This host's default SDK can have incompatible TAPI metadata; use the documented
@@ -92,3 +105,9 @@ assert 'TUD_RPI_RESET_DESCRIPTOR(ITF_RESET, 6)' in usb
 assert 'ITF_MIDI_STREAM, ITF_RESET, ITF_TOTAL' in usb
 
 subprocess.run([sys.executable, str(ROOT/'firmware/test_update_package.py')], check=True)
+
+exe=build/'test_fram_self_test'
+subprocess.run(compiler + ['-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-g',str(ROOT/'firmware/test_fram_self_test.cpp'),'-o',str(exe)],check=True,env=env)
+subprocess.run([str(exe)],check=True,env=env)
+assert SOURCE.index('journal.test_firmware(') < SOURCE.index('init_leds(); init_pwm();')
+assert SOURCE.index('slolfo::fram_self_test_check(frame,') < SOURCE.index('frame[63]=slolfo::storage_indicator')

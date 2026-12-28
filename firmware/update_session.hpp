@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <limits>
 namespace slofo_update {
-constexpr char kVersion[]="2026.12.20.5";
-constexpr uint32_t kBuild=2026122005;
+constexpr char kVersion[]="2026.12.28.1";
+constexpr uint32_t kBuild=2026122801;
 struct Release {uint32_t size=0,address=0,abi=0;char target[32]{},hardware[32]{},version[24]{},sha256[65]{};};
 inline bool version(const char*s,uint32_t (&v)[4]){
  if(!s||!*s)return false;

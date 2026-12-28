@@ -1,8 +1,8 @@
-<!-- {"canonical_sha256": "50521d0cff830e1e4d005bda9ae1217ae37478c6820994afe328bacef42ba100", "canonical_source": "engineering:SloLFO/USB-MIDI-firmware-updates", "editing": "Edit the canonical Obsidian source; regenerate this copy.", "generated": true, "vault_commit": null} -->
+<!-- {"canonical_sha256": "1d0adbf81782f184b3ac47e1fde3e998f99b33f8fe0fcc7c65cdff4945bde702", "canonical_source": "engineering:SloLFO/USB-MIDI-firmware-updates", "editing": "Edit the canonical Obsidian source; regenerate this copy.", "generated": true, "vault_commit": null} -->
 
 # SloFo USB MIDI firmware updates
 
-Firmware **2026.12.28.1**, ABI1, for the Waveshare RP2350-Matrix Rev E SloFo. This update adds a once-per-version FRAM boot check. The owner confirmed the green checkmark on the first successful boot and normal startup on subsequent boots. USB MIDI identification, updates and recovery retain the previously verified transport and layout. Analog output qualification and an interrupted live MIDI installation remain separate checks.
+Firmware **2026.12.28.2**, ABI1, for the Waveshare RP2350-Matrix Rev E SloFo. USB MIDI upgrade from2026.12.20.5, same-version reinstall, exact returned identity/version/build, full flash readback and a genuine USB power cycle have passed on an assembled unit retaining the older resident loader. The owner confirmed the waveform and encoder work normally. Analog output qualification and a power cut during active installation remain separate checks.
 
 ## User flow
 
@@ -41,10 +41,16 @@ CV is held at nominal zero while the update is active; performance and periodic 
 
 Host suite covers original FRAM/phase/encoder/display behavior plus staged metadata corruption, partial erase/program during installation, retry/idempotence, malformed release metadata, chunk order/duplicates, image-verification failures and timeouts. The actual ArduinoJson/SysEx runtime is compiled with ASan/UBSan against explicit hardware test doubles; it exercises identity/UID fences, nested release shape, strict numeric types, safe rejection before writes, valid begin/chunk acknowledgements, abort and allocator alignment. SHA and hardware stubs are not physical digest/USB evidence. Native ARM loader/application compile, correct linker addresses and packaged full/application byte coherence are separately checked. Packaging regression tests model the ROM storage-to-runtime mapping and reject the old storage-linked reset address even when it falls inside a large image. Physical flash/readback, MIDI identity and live Field Guide discovery were then exercised separately.
 
-Remaining qualification: perform an actual Field Guide reinstall/update and reconnect, interrupt transfer and installation at agreed stages, verify saved FRAM state, and check all three CV outputs and recovery methods. Native USB installation, full readback, MIDI identity, Field Guide connection and front-panel display/encoder checks have passed on the initial unit. Exact unit identity and the project device gate are required before any write. Production registration and public publishing remain separate steps.
+Remaining qualification: interrupt transfer and installation at agreed stages and check all three analog CV outputs. Real MIDI upgrade/reinstall/reconnect, full readback, protected-area preservation and cold power return have passed; automated failure tests cover partial writes and retry behavior. Exact unit identity and the project device gate are required before a write. Production sale acceptance remains a separate step.
 
 ## Startup storage check
 
 On the first successful boot for a firmware version, SloFo reads FRAM, verifies a patterned write/readback in an inactive journal slot, and records the pass without erasing saved settings. A large green checkmark appears for three seconds, then the normal display returns. Later boots on the same version skip the extra test and checkmark. A new firmware version repeats the check.
 
 A failed probe, read, write or verification keeps the existing red bottom-right pixel lit until the next reboot. Normal CV and controls continue; further FRAM writes stop for that boot. The green display is nonblocking, so USB and CV can run during it. Host tests cover version receipts, saved state, write/readback faults and interrupted writes; the owner verified the first/subsequent startup display behavior on an assembled module.
+
+## MIDI image alignment and completion
+
+Every SloFo MIDI payload includes0xff padding to complete4096byte flash sectors. Its declared size and SHA256 cover the padded bytes, and its bytes match the application region in the full UF2. This is required for installed loaders that pass the payload size to the RP2350 ROM's flash-mapping window. New loaders also round their launch windows to whole sectors. The updater rejects unaligned images before changing flash, and Field Guide's browser and site assembly reject them too.
+
+The browser's finish acknowledgement certifies staging, not a successful boot. Field Guide retains a waiting status until the same controller UID/model/hardware reports the requested version and build. An identical reinstall additionally requires observed USB MIDI disconnection/re-enumeration. A failed confirmation keeps recovery guidance visible; it never reports a completed update just because the transfer finished. The browser does not abort an already-committed installation.

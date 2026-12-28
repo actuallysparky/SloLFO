@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <limits>
 namespace slofo_update {
-constexpr char kVersion[]="2026.12.28.1";
-constexpr uint32_t kBuild=2026122801;
+constexpr char kVersion[]="2026.12.28.2";
+constexpr uint32_t kBuild=2026122802;
 struct Release {uint32_t size=0,address=0,abi=0;char target[32]{},hardware[32]{},version[24]{},sha256[65]{};};
 inline bool version(const char*s,uint32_t (&v)[4]){
  if(!s||!*s)return false;
@@ -12,7 +12,7 @@ inline bool version(const char*s,uint32_t (&v)[4]){
 }
 inline bool eligible(const Release&r,uint8_t (&hash)[32]){
  if(!std::memchr(r.target,0,sizeof(r.target))||!std::memchr(r.hardware,0,sizeof(r.hardware))||!std::memchr(r.version,0,sizeof(r.version))||!std::memchr(r.sha256,0,sizeof(r.sha256)))return false;
- if(r.size<512||r.size>kMax||r.address!=0x10000000+kApp||r.abi!=1||std::strcmp(r.target,"slofo-rp2350-matrix")||std::strcmp(r.hardware,"waveshare-rp2350-matrix"))return false;
+ if(r.size<512||r.size>kMax||r.size%kSector||r.address!=0x10000000+kApp||r.abi!=1||std::strcmp(r.target,"slofo-rp2350-matrix")||std::strcmp(r.hardware,"waveshare-rp2350-matrix"))return false;
  uint32_t a[4],b[4];if(!version(r.version,a)||!version(kVersion,b))return false;
  for(unsigned i=0;i<4;++i){if(a[i]<b[i])return false;if(a[i]>b[i])break;}
  if(std::strlen(r.sha256)!=64)return false;

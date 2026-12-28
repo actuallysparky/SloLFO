@@ -21,7 +21,7 @@ int main(){
  assert(transact(r,request("identity","{\"protocol\":\"1\"}"))["op"]=="error");
  transact(r,request("update.abort","{}","wrong-uid"),false);transact(r,"{\"request\":-1,\"op\":\"identity\",\"data\":{\"protocol\":1}}",false);
  assert(transact(r,request("settings.write","{}"))["op"]=="error");assert(!stub::erases&&!stub::programs&&!stub::pauses);
- JsonDocument rel;auto release=rel.to<JsonObject>();release["size"]=512;release["address"]=0x10010000u;release["abi"]=1;release["target"]="slofo-rp2350-matrix";release["hardware"]="waveshare-rp2350-matrix";release["version"]=u::kVersion;release["sha256"]=std::string(64,'0');
+ JsonDocument rel;auto release=rel.to<JsonObject>();release["size"]=4096;release["address"]=0x10010000u;release["abi"]=1;release["target"]="slofo-rp2350-matrix";release["hardware"]="waveshare-rp2350-matrix";release["version"]=u::kVersion;release["sha256"]=std::string(64,'0');
  auto stringify=[](const JsonDocument&d){std::string s;serializeJson(d,s);return s;};
  // A flat release is the wrong browser protocol shape and must not touch flash.
  assert(transact(r,request("update.begin",stringify(rel).c_str()))["op"]=="error");

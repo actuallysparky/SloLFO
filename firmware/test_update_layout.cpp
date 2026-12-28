@@ -4,6 +4,18 @@
 #include <iostream>
 namespace u=slofo_update;
 int main(){
+ // RP2350 A2 ROM maps floor(window_size/4096) sectors when rolling XIP.
+ // The failed field image was87352bytes: a word-rounded window loses its
+ // final1336bytes (including initialized RAM data), so main is never reached.
+ constexpr uint32_t failed_size=87352;
+ static_assert(((failed_size+3u)&~3u)/u::kSector*u::kSector<failed_size);
+ static_assert(u::launch_window(failed_size)==90112);
+ for(uint32_t n:{512u,4095u,4096u,4097u,failed_size,u::kMax-1,u::kMax}){
+  const auto window=u::launch_window(n);
+  assert(window%u::kSector==0&&window>=n&&window<=u::kMax);
+  assert(window-n<u::kSector);
+ }
+ for(uint32_t n:{0u,511u,u::kMax+1,UINT32_MAX})assert(!u::launch_window(n));
  std::vector<uint8_t> original(u::kFlashSize,255);u::Record r{};r.magic=u::kMagic;r.abi=1;r.size=8193;std::strcpy(r.version,"2026.12.20.1");
  auto*stage=original.data()+u::kStage;uint32_t sp=0x20082000,pc=u::kRunBase+513;std::memcpy(stage,&sp,4);std::memcpy(stage+4,&pc,4);std::memcpy(stage+512,u::kAbi,sizeof(u::kAbi));std::memcpy(stage+600,r.version,sizeof(r.version));
  r.imageCrc=u::crc(stage,r.size);r.recordCrc=u::crc(reinterpret_cast<const uint8_t*>(&r),offsetof(u::Record,recordCrc));assert(u::valid(r));assert(u::vectors(stage,r.size));

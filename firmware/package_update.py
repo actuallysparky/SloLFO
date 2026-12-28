@@ -2,10 +2,16 @@
 """Package the relocated RP2350 app and resident loader for local qualification."""
 import argparse,hashlib,json,struct
 from pathlib import Path
-APP=0x10000;MAX=0x1f0000;META=0xfee000;VERSION='2026.12.28.1';BUILD=2026122801
+APP=0x10000;MAX=0x1f0000;META=0xfee000;SECTOR=4096;VERSION='2026.12.28.2';BUILD=2026122802
 MARKER=b'SLOFO-RP2350-MIDI-ABI1\0'
 def claim(data):return {'size':len(data),'sha256':hashlib.sha256(data).hexdigest()}
+def padded_app(app):
+ if not 512<=len(app)<=MAX:raise ValueError('Image exceeds its partition')
+ # Existing deployed loaders pass the declared payload size straight to ROM.
+ # Sector padding makes updates bootable on those loaders as well as new ones.
+ return app.ljust((len(app)+SECTOR-1)&~(SECTOR-1),b'\xff')
 def package(app,loader):
+ app=padded_app(app)
  if not 512<=len(app)<=MAX or not 256<=len(loader)<=APP:raise ValueError('Image exceeds its partition')
  sp,pc=struct.unpack_from('<II',app)
  if not (0x20000000<=sp<=0x20082000 and sp%8==0 and pc&1 and 0x10000000<=pc<0x10000000+len(app)):raise ValueError('Wrong RP2350 runtime vectors')
@@ -20,6 +26,7 @@ def package(app,loader):
  for i,(address,data) in enumerate(chunks):out+=struct.pack('<8I',0x0a324655,0x9e5d5157,0x2000,address,256,i,len(chunks),0xe48bff59)+data+b'\0'*220+struct.pack('<I',0x0ab16f30)
  return bytes(out)
 def write(app,loader,dest):
+ app=padded_app(app)
  dest.mkdir(parents=True,exist_ok=True);uf2=package(app,loader)
  for name,data in [('SloFO.uf2',uf2),('SloFO-MIDI.bin',app),('SloFO-loader.bin',loader)]: (dest/name).write_bytes(data)
  midi={'schema':1,'target':'slofo-rp2350-matrix','hardware':'waveshare-rp2350-matrix','method':'sysex','url':'installer/SloFO-MIDI.bin','version':VERSION,'build':BUILD,'abi':1,'address':0x10000000+APP,**claim(app)}

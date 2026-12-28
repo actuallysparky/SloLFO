@@ -7,6 +7,10 @@ namespace slofo_update {
 constexpr uint32_t kRunBase=0x10000000;
 constexpr uint32_t kApp=0x10000, kMax=0x1f0000, kStage=0x800000, kMeta=0xfee000;
 constexpr uint32_t kReserved=0xff0000, kFlashSize=0x1000000;
+constexpr uint32_t kSector=4096;
+// RP2350 ROM rolls flash mappings in whole sectors, not image-byte units.
+// An unaligned window silently leaves the application's last sector unmapped.
+constexpr uint32_t launch_window(uint32_t size){return size>=512&&size<=kMax?((size+kSector-1)&~(kSector-1)):0;}
 constexpr char kAbi[]="SLOFO-RP2350-MIDI-ABI1";
 constexpr uint32_t kMagic=0x53465550;
 struct Record {uint32_t magic,abi,size,imageCrc;uint8_t sha256[32];char version[24];uint32_t recordCrc;};

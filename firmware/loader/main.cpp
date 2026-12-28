@@ -30,6 +30,6 @@ int main(){
  // not reuse the RP2040 vector+256 handoff or reinitialize RCP state manually.
  watchdog_hw->scratch[0]=cookie;watchdog_hw->scratch[1]=0;
  watchdog_enable(5000,true);
- rom_chain_image(workarea,sizeof(workarea),XIP_BASE+u::kApp,u::valid(r)?((r.size+3u)&~3u):u::kMax);
+ rom_chain_image(workarea,sizeof(workarea),XIP_BASE+u::kApp,u::valid(r)?u::launch_window(r.size):u::kMax);
  reset_usb_boot(0,0); // ROM rejected the image: retain physical USB recovery.
 }

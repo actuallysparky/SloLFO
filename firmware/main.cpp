@@ -11,6 +11,7 @@
 #include "hardware/spi.h"
 #include "fram_spi.hpp"
 #include "encoder.hpp"
+#include "scale_controls.hpp"
 #include "idle_bear.hpp"
 #include "../experiments/bear-demo/qmi8658.hpp"
 #include "glacial.hpp"
@@ -65,7 +66,8 @@ uint8_t selected_unit = 0;
 uint8_t display_view = 0; // 0 waveform, 1 selector, 2 period
 uint64_t view_deadline_us = 0;
 bool mode_hold_preview = false;
-uint64_t next_wave = 0, next_sample = 0;
+uint64_t next_wave = 0, next_sample = 0, next_display = 0;
+slolfo::ScaleTransition<Color> scale_transition;
 void service_controls();
 slofo_midi::Runtime midi_update;
 
@@ -209,21 +211,6 @@ Color dim(Color c, double level) {
             static_cast<uint8_t>(std::lround(c.b*level))};
 }
 
-std::array<int, MATRIX_CELLS> pie_order() {
-    std::array<int, MATRIX_CELLS> order{};
-    for (int i=0;i<MATRIX_CELLS;++i) order[i]=i;
-    auto angle=[](int i) {
-        double a=std::atan2(static_cast<double>(i%8)-3.5,3.5-static_cast<double>(i/8));
-        return a<0 ? a+TAU : a;
-    };
-    std::sort(order.begin(),order.end(),[&](int a,int b) {
-        const double aa=angle(a),bb=angle(b);
-        if (aa!=bb) return aa<bb;
-        return std::hypot(a%8-3.5,a/8-3.5)<std::hypot(b%8-3.5,b/8-3.5);
-    });
-    return order;
-}
-
 uint32_t rgb(Color c) {return (uint32_t(c.r)<<16)|(uint32_t(c.g)<<8)|c.b;}
 void pixels(const Frame &frame) {
     if (led_error) return;
@@ -264,13 +251,8 @@ void render(uint64_t now) {
             for (int y=0;y<4;++y) for (int x=0;x<4;++x)
                 frame[(by+y)*8+bx+x]=dim(UNIT_COLOR[u],u==selected_unit?1.0:0.10);
         }
-    } else if (display_view==2 && selected_unit>=2) {
-        const double filled=static_cast<double>(period_us)/(selected_unit==2?DAY_US:MONTH_US);
-        for (int i=0;i<64;++i) frame[i]=dim(color,filled-i);
     } else if (display_view==2) {
-        static const auto order=pie_order();
-        const double filled=std::min(1.0,static_cast<double>(period_us)/MAXIMUM_US[selected_unit])*64.0;
-        for (int i=0;i<64;++i) frame[order[i]]=dim(color,filled-i);
+        frame=scale_transition.frame(slolfo::period_frame(selected_unit,period_us,color,MAXIMUM_US,STEP_US),now);
     } else if (idle_bear.visible()) {
         frame = idle_bear.frame(now);
     } else {
@@ -286,9 +268,14 @@ void render(uint64_t now) {
 }
 
 void turn(int dir,uint64_t now) {
-    const int u=selected_unit;
-    reanchor(now);
-    period_us = slolfo::step_period(period_us, dir, MINIMUM_US[u], MAXIMUM_US[u], STEP_US[u]);
+    const uint8_t previous_unit=selected_unit;
+    const Frame before=scale_transition.frame(slolfo::period_frame(selected_unit,period_us,UNIT_COLOR[selected_unit],MAXIMUM_US,STEP_US),now);
+    reanchor(now); // Capture the old rate before retiming; CV phase never restarts.
+    period_us = slolfo::step_scale(period_us, dir, selected_unit, MINIMUM_US, MAXIMUM_US, STEP_US);
+    if (selected_unit!=previous_unit) {
+        scale_transition.begin(before,previous_unit,dir,UNIT_COLOR[selected_unit],now);
+        next_display=now;
+    }
     if (glacial_boot.active) glacial_clock.retime(now,period_us);
     display_view=2; view_deadline_us=now+2000000;
 }
@@ -316,7 +303,7 @@ void service_controls() {
         }
         if (consumed) { encoder.prev=ab; encoder.accum=0; }
         else encoder.tick(now, ab, pressed, selected_unit, bipolar, mode_hold_preview,
-                     [](uint64_t t) { display_view = 1; view_deadline_us = t + 2000000; }, turn);
+                     [](uint64_t t) { scale_transition.cancel(); display_view = 1; view_deadline_us = t + 2000000; }, turn);
     }
     if (now >= next_wave) { next_wave = now + 10000; outputs(phase_at(now),now); }
 }
@@ -364,7 +351,7 @@ int main() {
     controls_ready = true;
     idle_bear.activity(time_us_64());
     slolfo::Cadence checkpoints(anchor_us);
-    uint64_t next_display = 0, next_imu = 0;
+    uint64_t next_imu = 0;
     watchdog_hw->scratch[1]=8;
     watchdog_disable();watchdog_hw->scratch[0]=0;
     while (true) {
@@ -391,7 +378,7 @@ int main() {
             now = time_us_64();
         }
         if (display_view != 0 && now >= view_deadline_us) display_view = 0;
-        if (now >= next_display) { next_display = now + (glacial_boot.active ? 50000 : 100000); render(now); }
+        if (now >= next_display) { next_display = now + (scale_transition.active(now) ? 20000 : glacial_boot.active ? 50000 : 100000); render(now); }
         tight_loop_contents();
     }
 }

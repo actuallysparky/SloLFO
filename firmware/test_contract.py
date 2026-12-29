@@ -111,3 +111,13 @@ subprocess.run(compiler + ['-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=
 subprocess.run([str(exe)],check=True,env=env)
 assert SOURCE.index('journal.test_firmware(') < SOURCE.index('init_leds(); init_pwm();')
 assert SOURCE.index('slolfo::fram_self_test_check(frame,') < SOURCE.index('frame[63]=slolfo::storage_indicator')
+
+# Factory-tested scale handoffs and non-blocking, outgoing-unit display geometry.
+exe=build/'test_scale_controls'
+subprocess.run(compiler + ['-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=address,undefined','-g',str(ROOT/'firmware/test_scale_controls.cpp'),'-o',str(exe)],check=True,env=env)
+subprocess.run([str(exe)],check=True,env=env)
+turn=SOURCE[SOURCE.index('void turn(int dir'):SOURCE.index('slolfo::EncoderInput encoder;')]
+assert turn.index('reanchor(now)') < turn.index('slolfo::step_scale(')
+assert 'scale_transition.begin(before,previous_unit,dir,' in turn
+assert 'scale_transition.active(now) ? 20000' in SOURCE
+assert 'slolfo::period_frame(' in SOURCE and 'scale_transition.cancel()' in SOURCE

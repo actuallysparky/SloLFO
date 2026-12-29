@@ -1,4 +1,4 @@
-<!-- {"canonical_sha256": "1d0adbf81782f184b3ac47e1fde3e998f99b33f8fe0fcc7c65cdff4945bde702", "canonical_source": "engineering:SloLFO/USB-MIDI-firmware-updates", "editing": "Edit the canonical Obsidian source; regenerate this copy.", "generated": true, "vault_commit": null} -->
+<!-- {"canonical_sha256": "d9c7e596d48f30e24fb54e09527e04a9de7dbc20cad704984d255ab8962f984c", "canonical_source": "engineering:SloLFO/USB-MIDI-firmware-updates", "editing": "Edit the canonical Obsidian source; regenerate this copy.", "generated": true, "vault_commit": null} -->
 
 # SloFo USB MIDI firmware updates
 
@@ -54,3 +54,12 @@ A failed probe, read, write or verification keeps the existing red bottom-right 
 Every SloFo MIDI payload includes0xff padding to complete4096byte flash sectors. Its declared size and SHA256 cover the padded bytes, and its bytes match the application region in the full UF2. This is required for installed loaders that pass the payload size to the RP2350 ROM's flash-mapping window. New loaders also round their launch windows to whole sectors. The updater rejects unaligned images before changing flash, and Field Guide's browser and site assembly reject them too.
 
 The browser's finish acknowledgement certifies staging, not a successful boot. Field Guide retains a waiting status until the same controller UID/model/hardware reports the requested version and build. An identical reinstall additionally requires observed USB MIDI disconnection/re-enumeration. A failed confirmation keeps recovery guidance visible; it never reports a completed update just because the transfer finished. The browser does not abort an already-committed installation.
+
+
+## Automatic scale handoffs
+
+Firmware 2026.12.29.1 lets the encoder traverse the complete one-minute to64-month range without tapping between units. The boundaries are60minutes↔2hours,24hours↔1½days and64days↔3fixed30-day months(90days). The absolute endpoints clamp instead of wrapping. Tapping still selects a unit without changing period; subsequent turns remain monotonic even when the current period lies outside the manually selected range. Phase is reanchored at the old rate before the duration changes, keeping all three CV shapes aligned.
+
+The outgoing scale determines the handoff animation: minutes/hours use a circular wipe; days/months use a row wipe. Shortening reverses the wipe. The renderer reveals the actual incoming value behind a new-color edge, accepts turns during the transition, and preserves the existing storage-status overlay priority. These display changes do not pause CV or change voltage modes. The owner tested the candidate on hardware and approved the firmware behavior.
+
+[User manual](../docs/SloFO-User-Manual.pdf)

@@ -1,4 +1,4 @@
-<!-- {"canonical_sha256": "a07d76ac4e61f8ec2365d7a7cecb90a4ae7ae1fe322feb4b2696bc3a4a0e4a93", "canonical_source": "engineering:SloLFO/publication/README", "editing": "Edit the canonical Obsidian source; regenerate this copy.", "generated": true, "vault_commit": null} -->
+<!-- {"canonical_sha256": "e22a7f0fe883c191850ad3c9a845b2f575da5dc41326ebba363e40241c079c55", "canonical_source": "engineering:SloLFO/publication/README", "editing": "Edit the canonical Obsidian source; regenerate this copy.", "generated": true, "vault_commit": null} -->
 
 # SloLFO
 
@@ -19,7 +19,9 @@ SloLFO is an 8 HP slow Eurorack LFO module and a VCV Rack 2 plugin. The VCV plug
 | Hold for 0.5 seconds | Preview the present voltage mode: four blue upper rows for 0–5 V, or blue upper and red lower rows for −5–5 V. |
 | Continue holding to 2 seconds | Switch all three outputs immediately and update the preview; a longer hold does not switch again. |
 
-Minutes and Hours show period as a colored pie. Days and Months fill the grid from the upper left, one pixel per day or month; half-day settings half-light the next pixel. At idle, a colored triangle remains static while one bright pixel follows phase. Its upper-half shape indicates unipolar output; bipolar uses the display's full height. The three CV outputs remain active together.
+On the hardware module, keep turning to move through the time scales: 60 minutes becomes 2 hours, 24 hours becomes 1½ days, and 64 days becomes 3 months. Turn back to retrace the crossings. Tap still selects a unit directly, and changing pace keeps the cycle moving. [Read the SloFO manual](docs/SloFO-User-Manual.pdf).
+
+Minutes and Hours show period as a colored pie. Days and Months fill a calendar from the upper left, one pixel per day or month; half-day settings half-light the next pixel. At idle, a colored triangle remains static while one bright pixel follows phase. Its upper-half shape indicates unipolar output; bipolar uses the display's full height. The three CV outputs remain active together.
 
 The plugin is a user-experience prototype. A fixed month is 30 days, so the longest setting is 1,920 days. The included firmware now targets the RP2350/8×8 module and follows the same front-panel controls and displays. Physical behavior remains to be checked on an assembled module.
 

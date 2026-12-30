@@ -16,6 +16,14 @@ std::string request(const char*op,const char*data,const char*uid="0123456789abcd
  return std::string("{\"request\":7,\"op\":\"")+op+"\",\"uid\":\""+uid+"\",\"data\":"+data+"}";
 }
 int main(){
+ // A slow hash/flash commit must not consume the reply delivery window.
+ {u::RestartGrace g;assert(!g.ready(1000,true));g.arm(1800);
+  assert(!g.ready(2400,false));assert(!g.ready(3000,true));
+  assert(!g.ready(3999,true));assert(g.ready(4000,true));}
+ // The reboot remains bounded even if a host disappears or never drains.
+ {u::RestartGrace g;g.arm(100);assert(!g.ready(5099,false));assert(g.ready(5100,false));}
+ {u::RestartGrace g;g.arm(UINT32_MAX-200);assert(!g.ready(UINT32_MAX-100,true));assert(!g.ready(898,true));assert(g.ready(899,true));}
+
  {Arena arena;for(size_t n:{1u,4u,8u,17u,256u}){void*p=arena.allocate(n);assert(p&&reinterpret_cast<uintptr_t>(p)%alignof(max_align_t)==0);std::memset(p,0x5a,n);auto*q=arena.reallocate(p,n+4);assert(q&&reinterpret_cast<uintptr_t>(q)%alignof(max_align_t)==0);for(size_t i=0;i<n;++i)assert(static_cast<uint8_t*>(q)[i]==0x5a);}assert(!arena.allocate(SIZE_MAX));assert(!arena.allocate(24577));}
  Runtime r;r.init();auto identity=transact(r,request("identity","{\"protocol\":1}"));assert(identity["op"]=="identity");assert(identity["data"]["model"]=="slofo");assert(identity["data"]["hardware"]=="waveshare-rp2350-matrix");assert(identity["data"]["capabilities"]["update"]=="sysex");assert(identity["data"]["capabilities"]["settings"]==false);
  assert(transact(r,request("identity","{\"protocol\":\"1\"}"))["op"]=="error");
@@ -34,5 +42,23 @@ int main(){
  assert(stub::erases==1&&!stub::programs&&r.session.offset==0);
  auto ack=transact(r,request("update.chunk",stringify(chunk).c_str()));assert(ack["op"]=="update.chunk"&&ack["data"]["offset"]==256);assert(stub::erases==2&&stub::programs==1);
  assert(transact(r,request("update.finish","{\"sha256\":true}"))["op"]=="error");assert(transact(r,request("update.abort","{}"))["data"]["ok"]==true);assert(!r.paused());
+ // Exercise the real finish handler and service loop. The metadata flash
+ // program stalls longer than the previous 500ms timeout; partial USB writes
+ // must still get a full post-drain grace period.
+ assert(transact(r,request("update.begin",stringify(good).c_str()))["op"]=="update.begin");
+ uint8_t image[4096]{};uint32_t sp=0x20001000u,pc=0x10000101u;
+ std::memcpy(image,&sp,4);std::memcpy(image+4,&pc,4);
+ std::memcpy(image+64,u::kAbi,sizeof(u::kAbi));
+ std::memcpy(image+128,u::kVersion,sizeof(u::kVersion));
+ for(unsigned i=0;i<16;++i)assert(r.session.chunk(i,i*256,image+i*256,256,1000));
+ stub::programLatencyUs=900000;
+ std::string finishData="{\"sha256\":\""+std::string(64,'0')+"\"}";
+ auto finish=transact(r,request("update.finish",finishData.c_str()));
+ assert(finish["data"]["ok"]==true&&r.session.committed&&r.restart.armed);
+ auto doneAt=stub::micros;assert(r.restart.deadline==uint32_t(doneAt/1000)+5000);
+ stub::micros=doneAt+600000;stub::txLimit=1;r.service([]{});assert(!stub::reboots&&r.txLength);
+ stub::micros=doneAt+800000;stub::txLimit=UINT32_MAX;r.service([]{});assert(!stub::reboots&&!r.txLength);
+ stub::micros=doneAt+1799000;r.service([]{});assert(!stub::reboots);
+ stub::micros=doneAt+1800000;r.service([]{});assert(stub::reboots==1);
  std::cout<<"Actual runtime JSON/SysEx: identity, UID gate, nested release, strict chunk types, invalid inputs before flash, valid begin/chunk ACK and arena alignment passed\n";
 }

@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <limits>
 namespace slofo_update {
-constexpr char kVersion[]="2026.12.29.1";
-constexpr uint32_t kBuild=2026122901;
+constexpr char kVersion[]="2026.12.30.1";
+constexpr uint32_t kBuild=2026123001;
 struct Release {uint32_t size=0,address=0,abi=0;char target[32]{},hardware[32]{},version[24]{},sha256[65]{};};
 inline bool version(const char*s,uint32_t (&v)[4]){
  if(!s||!*s)return false;
@@ -18,9 +18,20 @@ inline bool eligible(const Release&r,uint8_t (&hash)[32]){
  if(std::strlen(r.sha256)!=64)return false;
  for(unsigned i=0;i<32;++i){unsigned v=0;for(unsigned j=0;j<2;++j){char c=r.sha256[i*2+j];if(c>='0'&&c<='9')v=v*16+c-'0';else if(c>='a'&&c<='f')v=v*16+c-'a'+10;else return false;}hash[i]=v;}return true;
 }
+// Finish verification may outlive the old restart timer. Start at the actual
+// commit completion; let USB service the queued reply before leaving.
+struct RestartGrace {
+ uint32_t deadline=0,drainedAt=0;bool armed=false,drained=false;
+ void arm(uint32_t now){armed=true;drained=false;deadline=now+5000;}
+ bool ready(uint32_t now,bool replyDrained){
+  if(!armed)return false;
+  if(replyDrained&&!drained){drained=true;drainedAt=now;}
+  return (drained&&uint32_t(now-drainedAt)>=1000)||int32_t(now-deadline)>=0;
+ }
+};
 // Flash and Digest are adapters; the same transaction code is exercised on host.
 template<class Flash,class Digest> struct Session {
- bool active=false,committed=false;uint32_t length=0,offset=0,lastAt=0,restartAt=0;uint8_t hash[32]{};char imageVersion[24]{};
+ bool active=false,committed=false;uint32_t length=0,offset=0,lastAt=0;uint8_t hash[32]{};char imageVersion[24]{};
  bool begin(const Release&r,uint32_t now){
   uint8_t candidate[32];if(active||committed||!eligible(r,candidate))return false;
   if(!Flash::erase(kMeta,4096))return false; // invalidate intent BEFORE touching stage
@@ -44,7 +55,7 @@ template<class Flash,class Digest> struct Session {
   Record r{};r.magic=kMagic;r.abi=1;r.size=length;r.imageCrc=crc(stage,length);std::memcpy(r.sha256,hash,32);std::strcpy(r.version,imageVersion);r.recordCrc=crc(reinterpret_cast<const uint8_t*>(&r),offsetof(Record,recordCrc));
   alignas(4) uint8_t page[256];std::memset(page,255,sizeof(page));std::memcpy(page,&r,sizeof(r));
   if(!Flash::program(kMeta,page,sizeof(page))||std::memcmp(Flash::read(kMeta),&r,sizeof(r)))return false;
-  committed=true;restartAt=now+500;return true;
+  committed=true;lastAt=now;return true;
  }
  void abort(){if(!committed)active=false;}
  void expire(uint32_t now){if(active&&!committed&&uint32_t(now-lastAt)>120000)active=false;}

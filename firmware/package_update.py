@@ -2,7 +2,7 @@
 """Package the relocated RP2350 app and resident loader for local qualification."""
 import argparse,hashlib,json,struct
 from pathlib import Path
-APP=0x10000;MAX=0x1f0000;META=0xfee000;SECTOR=4096;VERSION='2026.12.29.1';BUILD=2026122901
+APP=0x10000;MAX=0x1f0000;META=0xfee000;SECTOR=4096;VERSION='2026.12.30.1';BUILD=2026123001
 MARKER=b'SLOFO-RP2350-MIDI-ABI1\0'
 def claim(data):return {'size':len(data),'sha256':hashlib.sha256(data).hexdigest()}
 def padded_app(app):

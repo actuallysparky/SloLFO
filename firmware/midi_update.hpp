@@ -25,6 +25,7 @@ struct Arena:ArduinoJson::Allocator {
 };
 struct Runtime {
  u::Session<Flash,Digest> session;
+ u::RestartGrace restart;
  Arena arena;slofo_wire::Decoder decoder;
  char uid[17]{},json[slofo_wire::kMaxJson+1]{};uint8_t wire[slofo_wire::kMaxWire]{};size_t txLength=0,txOffset=0;
  bool pending=false;uint32_t recoveryAt=0;
@@ -52,7 +53,7 @@ struct Runtime {
    if(ok)for(auto b:a){if(!b.is<unsigned>()||b.as<unsigned>()>255){ok=false;break;}bytes[n++]=b.as<unsigned>();}
    if(!ok||!session.chunk(req["data"]["sequence"]|0u,req["data"]["offset"]|0u,bytes,n,now))fail(reply,"Update chunk rejected. Reconnect and start again.");else data["offset"]=session.offset;
   }else if(!std::strcmp(op,"update.finish")){
-   if(!req["data"]["sha256"].is<const char*>()||!session.finish(req["data"]["sha256"]|"",now))fail(reply,"Firmware verification failed. Start again.");else data["ok"]=true;
+   if(!req["data"]["sha256"].is<const char*>()||!session.finish(req["data"]["sha256"]|"",now))fail(reply,"Firmware verification failed. Start again.");else {restart.arm(uint32_t(time_us_64()/1000));data["ok"]=true;}
   }else if(!std::strcmp(op,"update.abort")){session.abort();data["ok"]=!session.committed;}
   else if(!std::strcmp(op,"update.bootsel")){if(session.committed)fail(reply,"Restart pending.");else{session.abort();recoveryAt=now+500;data["ok"]=true;}}
   else fail(reply,"SloFo uses MIDI for firmware updates only.");
@@ -64,7 +65,7 @@ struct Runtime {
   if(!pending&&!txLength){uint8_t packet[4];unsigned count=0;while(count++<32&&tud_midi_packet_read(packet)){if(packet[0]>>4)continue;unsigned cin=packet[0]&15,n=cin==4?3:cin==5?1:cin==6?2:cin==7?3:cin==15?1:0;for(unsigned i=0;i<n;++i)if(decoder.feed(packet[i+1],now)){pending=true;break;}if(pending)break;}}
   if(pending&&!txLength)handle(pause);
   if(txLength){uint32_t n=tud_midi_stream_write(0,wire+txOffset,txLength-txOffset);txOffset+=n;if(txOffset==txLength)txLength=txOffset=0;}
-  if(session.committed&&int32_t(now-session.restartAt)>=0)watchdog_reboot(0,0,0);
+  if(session.committed&&restart.ready(uint32_t(time_us_64()/1000),txLength==0))watchdog_reboot(0,0,0);
   if(recoveryAt&&int32_t(now-recoveryAt)>=0)reset_usb_boot(0,0);
  }
 };

@@ -76,6 +76,18 @@ int main(){
     assert(fram_self_test_check(frame,true,false,0));
     unsigned green=0;for(auto c:frame){assert(c.r==0&&c.b==0&&(c.g==0||c.g==28));green+=c.g!=0;}assert(green>=14);
     assert(fram_self_test_check(frame,true,false,2'999'999));
+    // Control feedback must remain readable throughout the first-boot check.
+    for (uint64_t age : {600000ULL, 2100000ULL, 2999999ULL, 3000000ULL}) {
+        for (bool bipolar : {false, true}) {
+            frame.fill({2, 8, 25});
+            if (bipolar) std::fill(frame.begin() + 32, frame.end(), Color{25, 2, 2});
+            else std::fill(frame.begin() + 32, frame.end(), Color{0, 0, 0});
+            assert(!fram_self_test_check(frame, true, false, age, true));
+            assert(frame[0].b == 25 && frame[32].r == (bipolar ? 25 : 0));
+            frame[63] = storage_indicator(frame[63], true, BootResult::Restored, age);
+            assert(frame[63].r == 28 && frame[63].g == 0 && frame[63].b == 0);
+        }
+    }
     for(bool fault:{false,true})for(uint64_t age:{0ULL,3'000'000ULL,86400'000'000ULL}){
         frame.fill({1,2,3});
         assert(fram_self_test_check(frame,true,fault,age)==(!fault&&age<3'000'000));

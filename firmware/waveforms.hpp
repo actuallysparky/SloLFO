@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdint>
 namespace slolfo {
+// Both ranges use half duty for nominal zero, including during a MIDI update.
+constexpr uint16_t zero_cv_duty = 2048;
 inline std::array<uint16_t, 3> duties(uint32_t phase, bool bipolar) {
     const double p = double(phase) / 4294967296.0;
     const double sine = 0.5 + 0.5 * std::sin(6.283185307179586 * p);

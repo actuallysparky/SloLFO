@@ -230,9 +230,11 @@ void encoder_tests() {
     tick(50000, 3, true); assert(e.pressed && !preview);
     tick(100000, 3, false); tick(130000, 3, false); assert(unit == 1 && selects == 1);
     tick(200000, 3, true); tick(230000, 3, true);
-    tick(729999, 3, true); assert(!preview && !bi);
-    tick(730000, 3, true); assert(preview && !bi);
-    tick(2230000, 3, true); assert(preview && bi);
+    // The 30 ms qualification delay is part of the physical hold time.
+    tick(699999, 3, true); assert(!preview && !bi);
+    tick(700000, 3, true); assert(preview && !bi);
+    tick(2199999, 3, true); assert(preview && !bi);
+    tick(2200000, 3, true); assert(preview && bi);
     tick(5000000, 3, true); assert(bi);
     tick(5100000, 3, false); tick(5130000, 3, false); assert(!preview && selects == 1);
     tick(6000000, 3, true); tick(6030000, 3, true);
@@ -240,6 +242,77 @@ void encoder_tests() {
     assert(turns == 1 && !preview);
     tick(8500000, 3, true); assert(bi && !preview);
     tick(8600000, 3, false); tick(8630000, 3, false); assert(selects == 1);
+    // Replay a full detent before, across and after press qualification.
+    // The review reproduced the first two sequences at 2 ms sampling.
+    for (uint64_t start : {0ULL, 4000ULL, 24000ULL, 26000ULL, 30000ULL, 520000ULL, 1994000ULL}) {
+        for (bool reverse : {false, true}) {
+            e = EncoderInput{};
+            bi = preview = false;
+            unit = 0;
+            selects = turns = 0;
+            const uint8_t forward[]{2, 0, 1, 3};
+            const uint8_t backward[]{1, 0, 2, 3};
+            for (uint64_t t = 0; t <= 2140000; t += 2000) {
+                uint8_t ab = 3;
+                if (t >= start && t < start + 8000)
+                    ab = (reverse ? backward : forward)[(t - start) / 2000];
+                tick(t, ab, t < 2100000);
+            }
+            assert(turns == 1 && !selects && !bi && !preview);
+        }
+    }
+    for (uint64_t release : {498000ULL, 500000ULL, 1998000ULL, 2000000ULL, 2002000ULL}) {
+        e = EncoderInput{};
+        bi = preview = false;
+        unit = 0;
+        selects = turns = 0;
+        for (uint64_t t = 0; t <= release + 30000; t += 2000) tick(t, 3, t < release);
+        assert(bi == (release >= 2000000));
+        assert(selects == (release < 500000) && !preview && !turns);
+    }
+    // A bounced contact must not clear a detent latched during qualification.
+    e = EncoderInput{};
+    bi = preview = false;
+    selects = turns = 0;
+    tick(0, 3, true);
+    tick(4000, 2, true); tick(6000, 0, true); tick(8000, 1, true); tick(10000, 3, true);
+    tick(12000, 3, false); tick(14000, 3, true); tick(44000, 3, true);
+    tick(2200000, 3, true);
+    assert(turns == 1 && !bi && !preview);
+    tick(2300000, 3, false); tick(2330000, 3, false);
+    tick(2400000, 3, true); tick(2430000, 3, true);
+    tick(2500000, 3, false); tick(2530000, 3, false);
+    assert(selects == 1 && !bi);
+    // An unqualified press with a turn must not cancel a later, separate hold.
+    e = EncoderInput{};
+    bi = preview = false;
+    selects = turns = 0;
+    tick(0, 3, true); tick(4000, 2, true); tick(6000, 0, true);
+    tick(8000, 1, true); tick(10000, 3, true); tick(12000, 3, false);
+    tick(100000, 3, true); tick(130000, 3, true); tick(2100000, 3, true);
+    assert(turns == 1 && !selects && bi && preview);
+    for (bool held : {false, true}) {
+        e = EncoderInput{};
+        bi = false;
+        unit = 0;
+        selects = turns = 0;
+        tick(0, 3, true);
+        tick(30000, 3, true);
+        tick(32000, 2, true);
+        e.cancel_for_update();
+        tick(3000000, 0, held);
+        tick(5100000, 1, held);
+        tick(5200000, 3, false);
+        tick(5230000, 3, false);
+        assert(!bi && !preview && !selects && !turns && !e.waiting_for_release);
+        tick(5240000, 3, true);
+        tick(5270000, 3, true);
+        tick(5340000, 3, false);
+        tick(5370000, 3, false);
+        assert(selects == 1 && unit == 1 && !bi);
+    }
+    assert(zero_cv_duty == duties(0xc0000000, false)[2]);
+    assert(zero_cv_duty == duties(0, true)[0]);
     std::cout << "Encoder debounce, tap,500ms preview,2s toggle once and turn cancellation passed\n";
 }
 void idle_bear_tests() {

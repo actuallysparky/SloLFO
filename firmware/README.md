@@ -1,8 +1,8 @@
-<!-- {"canonical_sha256": "d9c7e596d48f30e24fb54e09527e04a9de7dbc20cad704984d255ab8962f984c", "canonical_source": "engineering:SloLFO/USB-MIDI-firmware-updates", "editing": "Edit the canonical Obsidian source; regenerate this copy.", "generated": true, "vault_commit": null} -->
+<!-- {"canonical_sha256": "c37ef42b5faaba8d9c7daf8ee2b3c363c676882ac44529d05a877c67aedea08e", "canonical_source": "engineering:SloLFO/publication/Firmware-README", "editing": "Edit the canonical Obsidian source; regenerate this copy.", "generated": true, "vault_commit": null} -->
 
 # SloFo USB MIDI firmware updates
 
-Firmware **2026.12.28.2**, ABI1, for the Waveshare RP2350-Matrix Rev E SloFo. USB MIDI upgrade from2026.12.20.5, same-version reinstall, exact returned identity/version/build, full flash readback and a genuine USB power cycle have passed on an assembled unit retaining the older resident loader. The owner confirmed the waveform and encoder work normally. Analog output qualification and a power cut during active installation remain separate checks.
+Firmware **2027.1.1.2**, ABI 1, for the Waveshare RP2350-Matrix Rev E SloFo. This release improves encoder gesture timing, startup feedback and firmware-update handling. Host and package checks cover these changes; physical output and interrupted-update qualification remain separate checks.
 
 ## User flow
 

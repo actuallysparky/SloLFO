@@ -41,7 +41,14 @@ int main(){
  for(const char*badByte:{"256","-1","0.5","true","\"1\""}){JsonDocument bad;bad.set(chunk);JsonDocument v;assert(!deserializeJson(v,badByte));bad["bytes"][128].set(v.as<JsonVariantConst>());assert(transact(r,request("update.chunk",stringify(bad).c_str()))["op"]=="error");}
  assert(stub::erases==1&&!stub::programs&&r.session.offset==0);
  auto ack=transact(r,request("update.chunk",stringify(chunk).c_str()));assert(ack["op"]=="update.chunk"&&ack["data"]["offset"]==256);assert(stub::erases==2&&stub::programs==1);
- assert(transact(r,request("update.finish","{\"sha256\":true}"))["op"]=="error");assert(transact(r,request("update.abort","{}"))["data"]["ok"]==true);assert(!r.paused());
+ assert(transact(r,request("update.finish","{\"sha256\":true}"))["op"]=="error");
+ assert(transact(r,request("update.abort","{}"))["data"]["ok"]==true);
+ assert(!r.paused());
+ // ABI 1 routes by the decoded C string up to its first NUL.
+ assert(transact(r,request("update.begin",stringify(good).c_str()))["op"]=="update.begin");
+ assert(r.paused());
+ assert(transact(r,request("update.abort","{}","0123456789abcdef\\u0000suffix"))["data"]["ok"]==true);
+ assert(!r.paused());
  // Exercise the real finish handler and service loop. The metadata flash
  // program stalls longer than the previous 500ms timeout; partial USB writes
  // must still get a full post-drain grace period.

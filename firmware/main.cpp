@@ -262,7 +262,8 @@ void render(uint64_t now) {
         const int marker=std::min(count-1,static_cast<int>(static_cast<double>(phase_at(now))/4294967296.0*count));
         frame[path[marker]]={28,28,28};
     }
-    slolfo::fram_self_test_check(frame,fram_first_pass,storage_error,now-display_boot_us);
+    slolfo::fram_self_test_check(frame,fram_first_pass,storage_error,now-display_boot_us,
+                                mode_hold_preview || display_view != 0);
     frame[63]=slolfo::storage_indicator(frame[63],storage_error,boot_result,now-display_boot_us);
     pixels(frame);
 }
@@ -357,8 +358,11 @@ int main() {
     while (true) {
         midi_update.service([] {
             // Stop CV during firmware transfer. FRAM remains untouched.
-            const uint16_t neutral=bipolar?2048:0;
-            for(uint pin:{PWM_SINE,PWM_TRI,PWM_SQUARE})pwm_set_gpio_level(pin,neutral);
+            encoder.cancel_for_update();
+            mode_hold_preview = false;
+            for (uint pin : {PWM_SINE, PWM_TRI, PWM_SQUARE})
+                pwm_set_gpio_level(pin, slolfo::zero_cv_duty);
+            next_wave = 0;
         });
         if(midi_update.paused()){tight_loop_contents();continue;}
         service_controls();

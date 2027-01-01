@@ -4,10 +4,22 @@ import unittest
 import tempfile
 import json
 import hashlib
+import subprocess
+import sys
 from pathlib import Path
 import package_update as p
 
 class PackageRuntimeAddress(unittest.TestCase):
+    def test_image_guard_matches_application_partition(self):
+        with tempfile.TemporaryDirectory() as d:
+            image = Path(d) / 'app.bin'
+            guard = Path(__file__).with_name('check_image.py')
+            for size, expected in ((p.MAX, 0), (p.MAX + 1, 1)):
+                with image.open('wb') as stream:
+                    stream.truncate(size)
+                result = subprocess.run([sys.executable, str(guard), str(image)], capture_output=True)
+                self.assertEqual(result.returncode, expected)
+
     def app(self, pc=0x10000101):
         data=bytearray(87040)
         struct.pack_into('<II',data,0,0x20082000,pc)

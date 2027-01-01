@@ -87,6 +87,10 @@ subprocess.run([str(glacial_test)], check=True, env=env)
 
 # USB firmware staging is authorized; performance persistence stays in FRAM.
 assert 'midi_update.paused()' in SOURCE
+pause = SOURCE[SOURCE.index('midi_update.service('):SOURCE.index('if(midi_update.paused())')]
+assert 'encoder.cancel_for_update()' in pause and 'mode_hold_preview = false' in pause
+assert 'pwm_set_gpio_level(pin, slolfo::zero_cv_duty)' in pause
+assert 'PICO_STACK_SIZE=4096' in CMAKE
 assert 'PICO_ENABLE_USB_RESET_VIA_VENDOR_INTERFACE=1' in CMAKE
 for name in ('test_update_layout','test_update_session'):
     exe=build/name
@@ -111,6 +115,7 @@ subprocess.run(compiler + ['-std=c++17','-Wall','-Wextra','-Werror','-fsanitize=
 subprocess.run([str(exe)],check=True,env=env)
 assert SOURCE.index('journal.test_firmware(') < SOURCE.index('init_leds(); init_pwm();')
 assert SOURCE.index('slolfo::fram_self_test_check(frame,') < SOURCE.index('frame[63]=slolfo::storage_indicator')
+assert 'mode_hold_preview || display_view != 0' in SOURCE
 
 # Factory-tested scale handoffs and non-blocking, outgoing-unit display geometry.
 exe=build/'test_scale_controls'

@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <limits>
 namespace slofo_update {
-constexpr char kVersion[]="2026.12.30.1";
-constexpr uint32_t kBuild=2026123001;
+constexpr char kVersion[]="2027.1.1.2";
+constexpr uint32_t kBuild=2027010102;
 struct Release {uint32_t size=0,address=0,abi=0;char target[32]{},hardware[32]{},version[24]{},sha256[65]{};};
 inline bool version(const char*s,uint32_t (&v)[4]){
  if(!s||!*s)return false;
@@ -34,7 +34,11 @@ template<class Flash,class Digest> struct Session {
  bool active=false,committed=false;uint32_t length=0,offset=0,lastAt=0;uint8_t hash[32]{};char imageVersion[24]{};
  bool begin(const Release&r,uint32_t now){
   uint8_t candidate[32];if(active||committed||!eligible(r,candidate))return false;
-  if(!Flash::erase(kMeta,4096))return false; // invalidate intent BEFORE touching stage
+  // The SDK erase call has no status result. Verify the physical sector
+  // before accepting a chunk that could overwrite a previously committed stage.
+  if(!Flash::erase(kMeta,kSector))return false;
+  const auto* metadata=Flash::read(kMeta);
+  if(!std::all_of(metadata,metadata+kSector,[](uint8_t b){return b==0xff;}))return false;
   // Erase each staging sector only when its first chunk arrives. This keeps
   // begin bounded and USB responsive even for maximum-sized future images.
   length=r.size;offset=0;lastAt=now;std::memcpy(hash,candidate,32);std::strcpy(imageVersion,r.version);active=true;return true;
